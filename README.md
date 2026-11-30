@@ -150,3 +150,6 @@ Version-specific transformations are in `src/newaresql/expressions/`, and databa
 ## Known Issues
 
 - Disconnected temperature sensors may report a large, false temperature instead of null. This will be addressed in a later release.
+
+## TODO: 
+- step_count and test_totaltime is not included in the local data cloning process - fix that. 
