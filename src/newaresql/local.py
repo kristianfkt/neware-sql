@@ -273,6 +273,10 @@ def _update_test_main(
         i = max(seq_ids) + 1
     else:
         i = 1
+
+    # Fetch step count and first atime
+    step_count = connector.get_step_count(test)
+    first_atime = connector.get_first_atime(test)
     while True:
         logger.debug(
             f"Fetching main data for {name} with seq_id range {i}-{i + chunk_size - 1}"
@@ -283,7 +287,13 @@ def _update_test_main(
         if data.is_empty():
             break
         j = data.select(pl.col("seq_id").max()).item()
-        data.write_parquet(path / f"main-{i}-{j}.parquet")
+        (
+            data.with_columns(
+                (pl.col("test_atime") - first_atime)
+                .dt.total_seconds()
+                .alias("test_totaltime")
+            ).join(step_count, on=("cycle", "step_id", "step_changecount"), how="left")
+        ).write_parquet(path / f"main-{i}-{j}.parquet")
         i = j + 1
 
     return
