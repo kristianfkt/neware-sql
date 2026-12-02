@@ -137,7 +137,7 @@ class LocalData:
         return bdf.convert(pivot_aux(self._aux), "bts", self._naming)
 
     @property
-    def data(self) -> pl.DataFrame | pl.LazyFrame:
+    def merged(self) -> pl.DataFrame | pl.LazyFrame:
         """Return main data joined with pivoted auxiliary measurements.
 
         When auxiliary data is available, the joined frame includes individual
@@ -156,6 +156,11 @@ class LocalData:
                 "bts",
                 self._naming,
             )
+
+    @property
+    def data(self) -> pl.DataFrame | pl.LazyFrame:
+        """Return main data merged with auxiliary measurements, if available."""
+        return self.merged
 
 
 def get_tests(root: str | Path | None = None) -> pl.DataFrame | None:
@@ -287,6 +292,7 @@ def _update_test_main(
         if data.is_empty():
             break
         j = data.select(pl.col("seq_id").max()).item()
+        nrows = data.height
         (
             data.with_columns(
                 (pl.col("test_atime") - first_atime)
@@ -294,6 +300,11 @@ def _update_test_main(
                 .alias("test_totaltime")
             ).join(step_count, on=("cycle", "step_id", "step_changecount"), how="left")
         ).write_parquet(path / f"main-{i}-{j}.parquet")
+        if nrows < chunk_size:
+            logger.debug(
+                f"Fetched fewer rows ({nrows}) than chunk size ({chunk_size}), ending main data update for {name}"
+            )
+            break
         i = j + 1
 
     return
@@ -326,7 +337,13 @@ def _update_test_aux(
         if (data is None) or data.is_empty():
             break
         j = data.select(pl.col("seq_id").max()).item()
+        nrows = data.height
         data.write_parquet(path / f"aux-{i}-{j}.parquet")
+        if nrows < chunk_size:
+            logger.debug(
+                f"Fetched fewer rows ({nrows}) than chunk size ({chunk_size}), ending auxiliary data update for {name}"
+            )
+            break
         i = j + 1
 
     return
